@@ -68,11 +68,11 @@ def files_of(rung: Rung) -> list[tuple[Path, tuple[Hit, ...]]]:
 
 
 def file_label(file: Path, hits: Sequence[Hit], project: Path) -> Label:
-    """A file in the tree: its name, then the folder it is in and how many hits it has. The name comes first: the
-    tree is narrow."""
+    """A file in the tree: its name, then how many hits it has and the folder it is in. The folder comes last: the
+    tree is narrow, and cuts it first."""
     name = PurePath(shown(file, project))
-    folder = "" if name.parent == PurePath() else f"{name.parent.as_posix()}/ "
-    return name.name, f"{folder}{len(hits):,}"
+    folder = "" if name.parent == PurePath() else f" {name.parent.as_posix()}/"
+    return name.name, f"{len(hits):,}{folder}"
 
 
 def hit_label(hit: Hit) -> Label:

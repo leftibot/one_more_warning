@@ -65,7 +65,7 @@ class PagesTest(Project):
         self.assertEqual(tui.rung_label(Rung("-Wbig", (self.one,) * 1234)), ("-Wbig", "1,234"))
         self.assertEqual(tui.rung_label(self.free), ("-Wfree", ""))
         self.assertEqual(tui.ladder_label(self.ladder), "g++, C++")
-        self.assertEqual(tui.file_label(self.a, (self.one, self.nine), self.root), ("a.cpp", "src/ 2"))
+        self.assertEqual(tui.file_label(self.a, (self.one, self.nine), self.root), ("a.cpp", "2 src/"))
         self.assertEqual(tui.file_label(self.b, (self.one,) * 1234, self.root), ("b.cpp", "1,234"))
         self.assertEqual(tui.hit_label(self.five), ("5:3", "five [bold]"))
 
@@ -196,7 +196,7 @@ class TreeTest(AppTestCase):
             costly, free = app.query_one(NavTree).root.children[1].children
             [rung] = costly.children
             self.assertEqual(_labels([rung]), ["-Wa[x] 3"])
-            self.assertEqual(_labels(rung.children), ["a.cpp src/ 2", "b.cpp 1"])
+            self.assertEqual(_labels(rung.children), ["a.cpp 2 src/", "b.cpp 1"])
             self.assertEqual(_labels(rung.children[0].children), ["1:1 one", "9:2 nine\\"])
             self.assertEqual(_labels(rung.children[1].children), ["5:3 five [bold]"])
             label: Any = rung.label
