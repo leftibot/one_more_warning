@@ -58,6 +58,16 @@ one-more-warning check       # CI mode: fail if a climbed warning is off, or not
 
 On a terminal, each command says on one line what it is doing and how far it is; the line goes when the work ends, and nothing is written to a pipe or a log.
 
+### Browsing the warnings
+
+`one-more-warning report --tui` opens the report in the terminal: a tree of each compiler's warnings that are off, the cheapest first, and beside it the page of the one selected, with every place it reports and the code around it. Open a warning for its files. It needs [textual](https://textual.textualize.io/):
+
+```sh
+pip install "one-more-warning[tui] @ git+https://github.com/found-empty/one_more_warning"
+```
+
+`?` lists the keys, and `q` quits.
+
 What the project has decided goes in `.one-more-warning.toml`, at its root:
 
 ```toml

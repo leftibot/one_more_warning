@@ -21,10 +21,11 @@ def count(number: int, one: str) -> str:
 
 def ladders(found: Sequence[Ladder], build: Build) -> str:
     """`one-more-warning report`."""
-    return "\n\n".join([*map(_ladder, found), *_not_counted(found, build)]) + "\n"
+    return "\n\n".join([*map(ladder_summary, found), *_not_counted(found, build)]) + "\n"
 
 
-def _ladder(ladder: Ladder) -> str:
+def ladder_summary(ladder: Ladder) -> str:
+    """What one compiler has on in one language, and each warning it could still give."""
     files = ladder.files
     lines = [f"{files.name}: {count(len(files.units), 'file')}, {count(len(files.on), 'warning')} on in all of them"]
     if ladder.free:
@@ -80,31 +81,40 @@ def incomplete(found: Sequence[Ladder], build: Build) -> list[tuple[str, str]]:
 
 def step(ladder: Ladder, rung: Rung, project: Path) -> str:
     """`one-more-warning next`: the rung, how to climb it, and every place to fix."""
+    lines = step_head(ladder, rung, "Next: ")
+    if rung.hits:
+        lines += ["", *(place(hit, project) for hit in rung.hits)]
+    return "\n".join([*lines, "", *step_how(ladder, rung)]) + "\n"
+
+
+def step_head(ladder: Ladder, rung: Rung, title: str = "") -> list[str]:
+    """What a rung is: its warning and cost after `title`, whose files it is for, and what comes with it."""
     cost = f"{count(len(rung.hits), 'fix')} in {count(rung.files, 'file')}" if rung.hits else "nothing to fix"
-    lines = [f"Next: {rung.warning} ({cost})", f"On: {ladder.files.name}"]
+    lines = [f"{title}{rung.warning} ({cost})", f"On: {ladder.files.name}"]
     if rung.brings:
         lines.append(f"It also turns on: {'  '.join(rung.brings)}")
-    if rung.hits:
-        lines += ["", *(_place(hit, project) for hit in rung.hits)]
-    lines += [
-        "",
+    return lines
+
+
+def step_how(ladder: Ladder, rung: Rung) -> list[str]:
+    """How to climb a rung."""
+    return [
         f"Enable it with -Werror={rung.warning.removeprefix('-W')}, then record it in .one-more-warning.toml:",
         "",
         "  [[climbed]]",
         f'  warning = "{rung.warning}"',
         f'  compiler = "{ladder.files.compiler.kind}"',
     ]
-    return "\n".join(lines) + "\n"
 
 
-def _shown(file: Path, project: Path) -> Path:
+def shown(file: Path, project: Path) -> Path:
     """`file` as the reports name it: from the project's root when it is in it."""
     resolved = file.resolve()
     return resolved.relative_to(project) if resolved.is_relative_to(project) else resolved
 
 
-def _place(hit: Hit, project: Path) -> str:
-    file = _shown(hit.file, project)
+def place(hit: Hit, project: Path) -> str:
+    file = shown(hit.file, project)
     where = f"{file}:{hit.line}:{hit.column}" if hit.line else str(file)
     return f"  {where}: {hit.text} [{hit.warning}]"
 
@@ -116,7 +126,7 @@ def line_held(held: Held, project: Path) -> str:
         lines.append(
             f"SLIPPED: {slip.warning} is {slip.problem} in {count(len(slip.where), 'file')}, {slip.files.name}"
         )
-        lines += [f"  {_shown(file, project)}" for file in slip.where[:MOST_FAILURES]]
+        lines += [f"  {shown(file, project)}" for file in slip.where[:MOST_FAILURES]]
         if len(slip.where) > MOST_FAILURES:
             lines.append(f"  and {len(slip.where) - MOST_FAILURES} more")
     lines += [

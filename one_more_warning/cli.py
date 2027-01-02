@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from one_more_warning import __version__, ci, report, state
+from one_more_warning import __version__, ci, report, state, tui
 from one_more_warning.build import Build, BuildError, find, read
 from one_more_warning.compilers import CompilerError
 from one_more_warning.held import hold
@@ -50,15 +50,18 @@ def _parser() -> argparse.ArgumentParser:
         if run is _check:
             _of_ci(command.add_mutually_exclusive_group())
         else:
+            _of_trials(command)
+        if run is _report:
             command.add_argument(
-                "--exclude",
-                action="append",
-                default=[],
-                metavar="DIR",
-                help="code that is not the project's",
+                "--tui", action="store_true", help="browse the warnings and the code they report (needs textual)"
             )
-            command.add_argument("--jobs", "-j", type=_jobs, default=os.cpu_count() or 1, help="files to check at once")
     return parser
+
+
+def _of_trials(command: argparse.ArgumentParser) -> None:
+    """The options of the commands that run trial builds."""
+    command.add_argument("--exclude", action="append", default=[], metavar="DIR", help="code that is not the project's")
+    command.add_argument("--jobs", "-j", type=_jobs, default=os.cpu_count() or 1, help="files to check at once")
 
 
 def _jobs(text: str) -> int:
@@ -71,7 +74,7 @@ def _build(options: argparse.Namespace) -> Build:
     return read(options.build or find(options.project))
 
 
-def _ladders(options: argparse.Namespace, build: Build) -> list[Ladder]:
+def _ladders(options: argparse.Namespace, build: Build, progress: Progress | None = None) -> list[Ladder]:
     project = options.project.resolve()
     left_out = [(project / folder).resolve() for folder in options.exclude]
     # What the build writes into a folder of its own is not the project's code.
@@ -79,12 +82,14 @@ def _ladders(options: argparse.Namespace, build: Build) -> list[Ladder]:
         left_out.append(folder)
     own = Own(project, tuple(left_out))
     decided = state.read(project)
-    progress = Progress(sys.stderr)
+    progress = progress or Progress.on(sys.stderr)
     return [climb(files, decided, own, options.jobs, progress) for files in grouped(build, progress)]
 
 
 def _report(options: argparse.Namespace) -> int:
     build = _build(options)
+    if options.tui:
+        return tui.run(lambda progress: _ladders(options, build, progress), build, options.project.resolve())
     print(report.ladders(_ladders(options, build), build), end="")
     return GOOD
 
@@ -119,7 +124,7 @@ def _check(options: argparse.Namespace) -> int:
     if build.unread:
         name, why = build.unread[0]
         raise BuildError(f"{report.count(len(build.unread), 'file')} cannot be checked: {name}: {why}")
-    held = hold(grouped(build, Progress(sys.stderr)), decided)
+    held = hold(grouped(build, Progress.on(sys.stderr)), decided)
     print(report.line_held(held, options.project.resolve()), end="")
     in_ci, unread = (ci.NOTHING, "") if options.local else _in_ci(options, decided)
     print(report.line_held_in_ci(in_ci, options.ci, unread), end="")

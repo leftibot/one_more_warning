@@ -37,7 +37,7 @@ class ProgressTest(unittest.TestCase):
     def test_a_terminal_is_told_what_is_done_and_how_far_and_the_line_is_cleared_at_the_end(self) -> None:
         terminal = Terminal()
         seen = []
-        for result in Progress(terminal).each("compiling", iter("ab"), 2):
+        for result in Progress.on(terminal).each("compiling", iter("ab"), 2):
             seen.append((result, terminal.lines()[-1]))
         self.assertEqual(seen, [("a", "compiling: 1 of 2"), ("b", "compiling: 2 of 2")])
         self.assertEqual(terminal.lines(), ["compiling: 0 of 2", "compiling: 1 of 2", "compiling: 2 of 2", ""])
@@ -46,7 +46,7 @@ class ProgressTest(unittest.TestCase):
 
     def test_work_of_no_known_length_is_counted_over_every_call_and_says_so_while_it_runs(self) -> None:
         terminal = Terminal()
-        tally = Progress(terminal).tally("tracing")
+        tally = Progress.on(terminal).tally("tracing")
         seen = [
             (result, terminal.lines()[-1])
             for results in ("ab", "", "c")
@@ -57,15 +57,23 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual(terminal.lines(), said)
         self.assertEqual(list(QUIET.tally("tracing").each("x", iter("a"), 1)), ["a"])
 
+    def test_progress_can_be_said_to_anyone(self) -> None:
+        said: list[str] = []
+        progress = Progress(said.append)
+        list(progress.each("compiling", iter("a"), 1))
+        list(progress.tally("tracing").each("x", iter("a"), 1))
+        self.assertEqual(said, ["compiling: 0 of 1", "compiling: 1 of 1", "", "tracing: 0", "tracing: 1", ""])
+        self.assertEqual(list(Progress.on(None).each("compiling", iter("a"), 1)), ["a"])
+
     def test_no_work_says_nothing(self) -> None:
         terminal = Terminal()
-        self.assertEqual(list(Progress(terminal).each("compiling", iter(()), 0)), [])
+        self.assertEqual(list(Progress.on(terminal).each("compiling", iter(()), 0)), [])
         self.assertEqual(terminal.getvalue(), "")
 
     def test_the_line_is_cut_to_fit_the_terminal_so_that_it_never_wraps(self) -> None:
         terminal = Terminal()
         with mock.patch("shutil.get_terminal_size", return_value=os.terminal_size((12, 24))):
-            list(Progress(terminal).each("compiling", iter("a"), 1))
+            list(Progress.on(terminal).each("compiling", iter("a"), 1))
         self.assertEqual(terminal.lines(), ["compiling: ", "compiling: ", ""])
 
     def test_the_line_is_cleared_when_the_work_fails(self) -> None:
@@ -75,11 +83,11 @@ class ProgressTest(unittest.TestCase):
 
         terminal = Terminal()
         with self.assertRaises(ValueError):
-            list(Progress(terminal).each("compiling", work(), 2))
+            list(Progress.on(terminal).each("compiling", work(), 2))
         self.assertEqual(terminal.lines()[-1], "")
 
     def test_nothing_is_written_where_no_one_watches(self) -> None:
-        for progress, stream in ((Progress(plain := io.StringIO()), plain), (QUIET, None)):
+        for progress, stream in ((Progress.on(plain := io.StringIO()), plain), (QUIET, None)):
             self.assertEqual(list(progress.each("compiling", iter("ab"), 2)), ["a", "b"])
             self.assertEqual(stream.getvalue() if stream else "", "")
 

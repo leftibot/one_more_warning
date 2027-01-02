@@ -408,7 +408,7 @@ class CommandLineTest(CommandTestCase):
             (
                 2,
                 "",
-                "usage: one-more-warning report [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] [project] "
+                "usage: one-more-warning report [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] [--tui] [project] "
                 "one-more-warning report: error: argument --jobs/-j: must be a whole number above 0",
             ),
         )
@@ -437,12 +437,14 @@ class CommandLineTest(CommandTestCase):
         for name, summary in (("report", report_is), ("next", next_is)):
             code, out, _ = self.said(name, "--help")
             self.assertEqual(code, 0)
+            tui, browses = ("[--tui] ", " --tui browse the warnings and the code they report (needs textual)")
             self.assertEqual(
                 # Python 3.12 repeats the value's name after each spelling.
                 out.replace("--jobs JOBS, -j JOBS", "--jobs, -j JOBS"),
-                f"usage: one-more-warning {name} [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] [project] {summary} "
+                f"usage: one-more-warning {name} [-h] [--build PATH] [--exclude DIR] [--jobs JOBS] "
+                f"{tui * (name == 'report')}[project] {summary} "
                 f"{project} {build} --exclude DIR code that is not the project's "
-                "--jobs, -j JOBS files to check at once",
+                f"--jobs, -j JOBS files to check at once{browses * (name == 'report')}",
             )
 
     def test_check_runs_no_trial_so_it_takes_no_option_of_one(self) -> None:

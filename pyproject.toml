@@ -26,6 +26,10 @@ classifiers = [
 # emptyproof has no release yet: one commit of its main branch, moved when the API read here changes (docs/design.md).
 dependencies = ["emptyproof @ git+https://github.com/found-empty/emptyproof@3bf93950486c9001d02460796f5bd1956351e110"]
 
+[project.optional-dependencies]
+# The terminal interface (report --tui): browse the warnings that are off and the code they report.
+tui = ["textual>=1.0"]
+
 [project.urls]
 Homepage = "https://github.com/found-empty/one_more_warning"
 Issues = "https://github.com/found-empty/one_more_warning/issues"

@@ -1,3 +1,5 @@
 # mypy, and the pytest whose types it reads.
 mypy==2.5.0
 pytest==9.2.0
+# textual, whose types the terminal interface reads.
+textual==8.2.8
