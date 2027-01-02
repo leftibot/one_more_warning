@@ -13,6 +13,7 @@ from one_more_warning.build import Build, BuildError, find, read
 from one_more_warning.compilers import CompilerError
 from one_more_warning.held import hold
 from one_more_warning.ladder import Ladder, cheapest, climb, grouped
+from one_more_warning.progress import Progress
 from one_more_warning.state import StateError
 from one_more_warning.trial import Own
 
@@ -78,7 +79,8 @@ def _ladders(options: argparse.Namespace, build: Build) -> list[Ladder]:
         left_out.append(folder)
     own = Own(project, tuple(left_out))
     decided = state.read(project)
-    return [climb(files, decided, own, options.jobs) for files in grouped(build)]
+    progress = Progress(sys.stderr)
+    return [climb(files, decided, own, options.jobs, progress) for files in grouped(build, progress)]
 
 
 def _report(options: argparse.Namespace) -> int:
@@ -117,7 +119,7 @@ def _check(options: argparse.Namespace) -> int:
     if build.unread:
         name, why = build.unread[0]
         raise BuildError(f"{report.count(len(build.unread), 'file')} cannot be checked: {name}: {why}")
-    held = hold(grouped(build), decided)
+    held = hold(grouped(build, Progress(sys.stderr)), decided)
     print(report.line_held(held, options.project.resolve()), end="")
     in_ci, unread = (ci.NOTHING, "") if options.local else _in_ci(options, decided)
     print(report.line_held_in_ci(in_ci, options.ci, unread), end="")

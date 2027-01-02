@@ -10,6 +10,7 @@ from pathlib import Path
 from one_more_warning.build import Build, Unit
 from one_more_warning.causes import Causes
 from one_more_warning.compilers import LANGUAGE_NAMES, Compiler, Warnings, optimised
+from one_more_warning.progress import QUIET, Progress
 from one_more_warning.state import State
 from one_more_warning.trial import Hit, Own, Trial, Trials
 
@@ -99,7 +100,7 @@ class Ladder:
         return tuple(rung for rung in self.rungs if rung.hits)
 
 
-def grouped(build: Build) -> tuple[Files, ...]:
+def grouped(build: Build, progress: Progress = QUIET) -> tuple[Files, ...]:
     """The files of `build`, by compiler and language."""
     compilers: dict[tuple[str, Path], Compiler] = {}
     groups: dict[tuple[str, str], list[Unit]] = {}
@@ -111,12 +112,22 @@ def grouped(build: Build) -> tuple[Files, ...]:
         compiler = commands.setdefault(compilers[key].command, compilers[key])
         groups.setdefault((compiler.command, unit.language), []).append(unit)
     return tuple(
-        Files(commands[command], language, tuple((unit, commands[command].warnings(unit)) for unit in units))
+        Files(
+            commands[command],
+            language,
+            tuple(
+                progress.each(
+                    f"{command}: reading what is on",
+                    ((unit, commands[command].warnings(unit)) for unit in units),
+                    len(units),
+                )
+            ),
+        )
         for (command, language), units in groups.items()
     )
 
 
-def climb(files: Files, state: State, own: Own, jobs: int) -> Ladder:
+def climb(files: Files, state: State, own: Own, jobs: int, progress: Progress = QUIET) -> Ladder:
     """The ladder of `files`, from one trial build with everything still off turned on."""
     policy = files.compiler.policy
     settled = state.settled(files.compiler.kind)
@@ -125,8 +136,10 @@ def climb(files: Files, state: State, own: Own, jobs: int) -> Ladder:
     lacking = {name: option for name in sorted(open_ - facts) if (option := policy.lacks(name, files.units))}
     names = sorted(open_ - facts - lacking.keys())
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        brought = dict(pool.map(lambda name: (name, files.compiler.brings(files.units, name)), names))
-    found, causes, rungs = _rungs(files, brought, Trials(files.compiler, own, jobs))
+        turned = pool.map(lambda name: (name, files.compiler.brings(files.units, name)), names)
+        reading = f"{files.compiler.command}: reading what each warning turns on"
+        brought = dict(progress.each(reading, turned, len(names)))
+    found, causes, rungs = _rungs(files, brought, Trials(files.compiler, own, jobs, progress))
     unsaid = {rung.warning for rung in rungs if not rung.hits} & files.unsaid
     return Ladder(
         files,

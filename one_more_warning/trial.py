@@ -11,6 +11,7 @@ from pathlib import Path
 
 from one_more_warning.build import Unit
 from one_more_warning.compilers import Compiler, run
+from one_more_warning.progress import QUIET, Progress
 
 # One line for each diagnostic, without the source, and no stopping after a number of errors.
 FORMAT = {
@@ -80,6 +81,7 @@ class Trials:
     compiler: Compiler
     own: Own
     jobs: int
+    progress: Progress = QUIET
 
     def build(self, units: Sequence[Unit], warnings: Sequence[str]) -> Trial:
         """Compile each of `units` with `warnings` on."""
@@ -94,7 +96,8 @@ class Trials:
     def each(self, work: Sequence[tuple[Unit, Sequence[str]]]) -> list[Checked]:
         """Compile each file with the warnings beside it on."""
         with ThreadPoolExecutor(max_workers=self.jobs) as pool:
-            return list(pool.map(lambda task: _checked(self.compiler, *task), work))
+            checked = pool.map(lambda task: _checked(self.compiler, *task), work)
+            return list(self.progress.each(f"{self.compiler.command}: compiling", checked, len(work)))
 
     def _ours(self, hits: Iterable[Hit]) -> frozenset[Hit]:
         return frozenset(hit for hit in hits if self.own.has(hit.file))
