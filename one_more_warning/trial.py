@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,12 +96,22 @@ class Trials:
 
     def each(self, work: Sequence[tuple[Unit, Sequence[str]]]) -> list[Checked]:
         """Compile each file with the warnings beside it on."""
-        with ThreadPoolExecutor(max_workers=self.jobs) as pool:
+        with workers(self.jobs) as pool:
             checked = pool.map(lambda task: _checked(self.compiler, *task), work)
             return list(self.progress.each(f"{self.compiler.name}: compiling", checked, len(work)))
 
     def _ours(self, hits: Iterable[Hit]) -> frozenset[Hit]:
         return frozenset(hit for hit in hits if self.own.has(hit.file))
+
+
+@contextlib.contextmanager
+def workers(jobs: int) -> Iterator[ThreadPoolExecutor]:
+    """A pool of `jobs` threads. When the work is given up, what has not started is not run: nobody waits for it."""
+    pool = ThreadPoolExecutor(max_workers=jobs)
+    try:
+        yield pool
+    finally:
+        pool.shutdown(cancel_futures=True)
 
 
 def command(compiler: Compiler, unit: Unit, warnings: Iterable[str], output: str) -> list[str]:

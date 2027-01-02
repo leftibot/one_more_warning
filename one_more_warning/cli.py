@@ -25,7 +25,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     try:
         return int(options.run(options))
-    except (BuildError, ci.CiError, CompilerError, StateError) as error:
+    except (BuildError, ci.CiError, CompilerError, StateError, tui.TuiError) as error:
         print(f"one-more-warning: {error}", file=sys.stderr)
         return NO_ANSWER
 

@@ -28,7 +28,7 @@ dependencies = ["emptyproof @ git+https://github.com/found-empty/emptyproof@3bf9
 
 [project.optional-dependencies]
 # The terminal interface (report --tui): browse the warnings that are off and the code they report.
-tui = ["textual>=1.0"]
+tui = ["rich>=13.0", "textual>=8.2.8"]
 
 [project.urls]
 Homepage = "https://github.com/found-empty/one_more_warning"

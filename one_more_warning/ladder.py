@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from one_more_warning.causes import Causes
 from one_more_warning.compilers import LANGUAGE_NAMES, Compiler, Warnings, optimised
 from one_more_warning.progress import QUIET, Progress
 from one_more_warning.state import State
-from one_more_warning.trial import Hit, Own, Trial, Trials
+from one_more_warning.trial import Hit, Own, Trial, Trials, workers
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,7 +134,7 @@ def climb(files: Files, state: State, own: Own, jobs: int, progress: Progress = 
     facts = {name for name in open_ if policy.fact(name) is not None}
     lacking = {name: option for name in sorted(open_ - facts) if (option := policy.lacks(name, files.units))}
     names = sorted(open_ - facts - lacking.keys())
-    with ThreadPoolExecutor(max_workers=jobs) as pool:
+    with workers(jobs) as pool:
         turned = pool.map(lambda name: (name, files.compiler.brings(files.units, name)), names)
         reading = f"{files.compiler.name}: reading what each warning turns on"
         brought = dict(progress.each(reading, turned, len(names)))

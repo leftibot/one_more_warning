@@ -1,15 +1,13 @@
-"""The terminal interface (`report --tui`, with textual: `pip install one-more-warning[tui]`): browse the warnings that
-are off, and the code each one reports.
+"""The terminal interface (`report --tui`, with textual): browse the warnings that are off, and the code each one
+reports.
 
 This module is what the interface shows, as text; `one_more_warning.tui_app` is the app, imported only when textual is
-installed.
+installed. What comes from the project (names, paths, messages) is never markup: the app shows it as it is.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import sys
-from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
@@ -19,56 +17,68 @@ from one_more_warning.build import Build
 from one_more_warning.compilers import LANGUAGE_NAMES
 from one_more_warning.ladder import Ladder, Rung
 from one_more_warning.progress import Progress
-from one_more_warning.report import count, ladders, shown, step_head, step_how
+from one_more_warning.report import count, shown, step_head, step_how
 from one_more_warning.trial import Hit
 
-# The places of a rung or a file shown with their code; the rest are reached by choosing a file.
+# The places of a rung or a file shown with their code; each is reached by choosing it.
 MOST_PLACES = 40
 # The lines of code shown above and below a place.
 AROUND = 2
-NEEDS_TEXTUAL = "one-more-warning: --tui needs textual: pip install one-more-warning[tui]"
+NEEDS_TEXTUAL = "--tui needs textual: pip install textual"
 KEYS = (
     ("up, down", "move in the tree"),
     ("right, left", "open or close a branch"),
-    ("enter", "show what is selected"),
     ("tab", "move between the tree and the page, which scrolls"),
     ("?", "this help"),
+    ("esc", "close the help"),
     ("q", "quit"),
 )
 
 # What the ladders are read from: called with where to say what is being done.
-Load = Callable[[Progress], Sequence[Ladder]]
+type Load = Callable[[Progress], Sequence[Ladder]]
+# A node of the tree as it is labelled: a count or a place, shown dim, then a name.
+type Label = tuple[str, str]
+
+
+class TuiError(Exception):
+    """The interface cannot run; the message says what to do."""
 
 
 def available() -> bool:
     return importlib.util.find_spec("textual") is not None
 
 
-def markup(text: object) -> str:
-    """`text` safe in textual's markup."""
-    return str(text).replace("[", "\\[")
+def _counted(hits: Sequence[Hit], name: object) -> Label:
+    return f"{len(hits):>5,}", str(name)
 
 
-def rung_label(rung: Rung) -> str:
+def rung_label(rung: Rung) -> Label:
     """A rung in the tree: how many hits it has, then its warning."""
-    return f"[dim]{len(rung.hits):>5,}[/] {markup(rung.warning)}"
+    return _counted(rung.hits, rung.warning)
 
 
 def ladder_label(ladder: Ladder) -> str:
     """A ladder in the tree: the compiler as it is called, and the language."""
-    return markup(f"{ladder.files.compiler.name}, {LANGUAGE_NAMES[ladder.files.language]}")
+    return f"{ladder.files.compiler.name}, {LANGUAGE_NAMES[ladder.files.language]}"
 
 
-def files_of(rung: Rung, project: Path) -> list[tuple[Path, str]]:
-    """Each file a rung reports in, with its label: the one with the most hits first."""
-    hits = Counter(hit.file for hit in rung.hits)
-    ordered = sorted(hits, key=lambda file: (-hits[file], file))
-    return [(file, f"[dim]{hits[file]:>5,}[/] {markup(shown(file, project))}") for file in ordered]
+def files_of(rung: Rung) -> list[tuple[Path, tuple[Hit, ...]]]:
+    """Each file a rung reports in, with its hits: the one with the most first, then by name."""
+    files: dict[Path, list[Hit]] = {}
+    for hit in rung.hits:
+        files.setdefault(hit.file, []).append(hit)
+    by_name = sorted((file, tuple(hits)) for file, hits in files.items())
+    return sorted(by_name, key=lambda each: -len(each[1]))
 
 
-def places(rung: Rung, file: Path | None) -> tuple[Hit, ...]:
-    """The hits of a rung: all of them, or those in `file`."""
-    return tuple(hit for hit in rung.hits if file in (None, hit.file))
+def file_label(file: Path, hits: Sequence[Hit], project: Path) -> Label:
+    """A file in the tree: how many hits it has, then its name as the reports give it."""
+    return _counted(hits, shown(file, project))
+
+
+def hit_label(hit: Hit) -> Label:
+    """A hit in the tree, under its file: its line and column, then what the compiler says."""
+    return f"{hit.line}:{hit.column}", hit.text
 
 
 @dataclass(frozen=True, slots=True)
@@ -95,23 +105,13 @@ def excerpt(hit: Hit) -> Excerpt:
     return Excerpt(hit, first, "\n".join(code))
 
 
-def heading(ladder: Ladder, rung: Rung, project: Path, file: Path | None) -> str:
-    """What is above the places of a rung: the rung, how to climb it, and how many places follow."""
-    found = places(rung, file)
-    lines = [
-        f"[bold]{markup(line)}[/]" if not index else markup(line) for index, line in enumerate(step_head(ladder, rung))
-    ]
-    lines += ["", *map(markup, step_how(ladder, rung))]
-    if file is not None:
-        lines += ["", f"[bold]{markup(shown(file, project))}[/]: {count(len(found), 'place')}"]
-    if len(found) > MOST_PLACES:
-        lines += ["", f"The first {MOST_PLACES} of {count(len(found), 'place')} are shown: choose a file for its own."]
-    return "\n".join(lines)
-
-
-def overview(found: Sequence[Ladder], build: Build) -> str:
-    """The report, as `one-more-warning report` prints it."""
-    return markup(ladders(found, build))
+def heading(ladder: Ladder, rung: Rung, places: Sequence[Hit]) -> list[str]:
+    """What is above the places of a rung: the rung, how to climb it, and how many of the places follow when not all
+    of them do."""
+    lines = [*step_head(ladder, rung), "", *step_how(ladder, rung)]
+    if len(places) > MOST_PLACES:
+        lines += ["", f"The first {MOST_PLACES} of {count(len(places), 'place')} are shown: choose one for its own."]
+    return lines
 
 
 def help_page() -> str:
@@ -120,17 +120,17 @@ def help_page() -> str:
 
 
 def run(load: Load, build: Build, project: Path) -> int:
-    """Run the interface; its exit status is 0, or 2 when textual is missing or the ladders cannot be read."""
+    """Run the interface, and give its exit status: 0, or what a crash left. `TuiError` without textual; what `load`
+    raised is raised here."""
     if not available():
-        print(NEEDS_TEXTUAL, file=sys.stderr)
-        return 2
+        raise TuiError(NEEDS_TEXTUAL)
     from one_more_warning.tui_app import Browser
 
     app = Browser(load, build, project)
-    status = app.run() or 0
-    if app.failed:
-        print(f"one-more-warning: {app.failed}", file=sys.stderr)
-    return status
+    app.run()
+    if app.error is not None:
+        raise app.error
+    return app.return_code or 0
 
 
 __all__ = [
@@ -139,16 +139,17 @@ __all__ = [
     "MOST_PLACES",
     "NEEDS_TEXTUAL",
     "Excerpt",
+    "Label",
     "Load",
+    "TuiError",
     "available",
     "excerpt",
+    "file_label",
     "files_of",
     "heading",
     "help_page",
+    "hit_label",
     "ladder_label",
-    "markup",
-    "overview",
-    "places",
     "run",
     "rung_label",
 ]

@@ -18,7 +18,7 @@ Status: the first version is built: `report`, `next` and `check`, for GCC and Cl
 
 ### Stack
 
-Python 3.12+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It depends on emptyproof (see "On emptyproof") and nothing else; the compilers are run as programs.
+Python 3.12+, packaged for `pip install one-more-warning`, with emptyproof's gates: ruff, mypy strict, pytest with branch coverage, mutation testing, and emptyproof itself on CI. It depends on emptyproof (see "On emptyproof") and nothing else, but for the optional terminal interface's textual; the compilers are run as programs.
 
 ### On emptyproof
 

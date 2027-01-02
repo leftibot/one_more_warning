@@ -171,12 +171,14 @@ class ReportTest(CommandTestCase):
             with (
                 self.subTest(cores=cores, arguments=arguments),
                 mock.patch("os.cpu_count", return_value=cores),
-                mock.patch.object(trials, "ThreadPoolExecutor", wraps=ThreadPoolExecutor) as trial_pool,
-                mock.patch.object(ladder, "ThreadPoolExecutor", wraps=ThreadPoolExecutor) as ladder_pool,
+                mock.patch.object(trials, "ThreadPoolExecutor", wraps=ThreadPoolExecutor) as pool,
+                mock.patch.object(ladder, "workers", wraps=trials.workers) as ladder_pool,
             ):
                 self.report(*arguments)
-                self.assertEqual({str(call) for call in trial_pool.call_args_list}, {f"call(max_workers={jobs})"})
-                self.assertEqual(ladder_pool.call_args_list, [mock.call(max_workers=jobs)])
+                # One pool for what each warning turns on, and one for each round of trial builds.
+                self.assertEqual(ladder_pool.call_args_list, [mock.call(jobs)])
+                self.assertGreater(len(pool.call_args_list), 1)
+                self.assertEqual({str(call) for call in pool.call_args_list}, {f"call(max_workers={jobs})"})
 
     def test_only_gcc_is_said_to_find_more_when_optimising(self) -> None:
         self.write({"a.cpp": SHADOW})
