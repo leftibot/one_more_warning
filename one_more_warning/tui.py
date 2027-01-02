@@ -11,7 +11,7 @@ import importlib.util
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from one_more_warning.build import Build
 from one_more_warning.compilers import LANGUAGE_NAMES
@@ -36,7 +36,7 @@ KEYS = (
 
 # What the ladders are read from: called with where to say what is being done.
 type Load = Callable[[Progress], Sequence[Ladder]]
-# A node of the tree as it is labelled: a count or a place, shown dim, then a name.
+# A node of the tree as it is labelled: what it is, then a count or the rest of it, shown dim.
 type Label = tuple[str, str]
 
 
@@ -48,13 +48,9 @@ def available() -> bool:
     return importlib.util.find_spec("textual") is not None
 
 
-def _counted(hits: Sequence[Hit], name: object) -> Label:
-    return f"{len(hits):>5,}", str(name)
-
-
 def rung_label(rung: Rung) -> Label:
-    """A rung in the tree: how many hits it has, then its warning."""
-    return _counted(rung.hits, rung.warning)
+    """A rung in the tree: its warning, then how many hits it has; a free one has none to count."""
+    return rung.warning, f"{len(rung.hits):,}" if rung.hits else ""
 
 
 def ladder_label(ladder: Ladder) -> str:
@@ -72,8 +68,11 @@ def files_of(rung: Rung) -> list[tuple[Path, tuple[Hit, ...]]]:
 
 
 def file_label(file: Path, hits: Sequence[Hit], project: Path) -> Label:
-    """A file in the tree: how many hits it has, then its name as the reports give it."""
-    return _counted(hits, shown(file, project))
+    """A file in the tree: its name, then the folder it is in and how many hits it has. The name comes first: the
+    tree is narrow."""
+    name = PurePath(shown(file, project))
+    folder = "" if name.parent == PurePath() else f"{name.parent.as_posix()}/ "
+    return name.name, f"{folder}{len(hits):,}"
 
 
 def hit_label(hit: Hit) -> Label:

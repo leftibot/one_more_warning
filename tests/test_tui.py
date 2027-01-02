@@ -61,10 +61,12 @@ class Project(unittest.TestCase):
 
 class PagesTest(Project):
     def test_the_tree_s_labels(self) -> None:
-        self.assertEqual(tui.rung_label(self.costly), ("    3", "-Wa[x]"))
-        self.assertEqual(tui.rung_label(Rung("-Wbig", (self.one,) * 1234)), ("1,234", "-Wbig"))
+        self.assertEqual(tui.rung_label(self.costly), ("-Wa[x]", "3"))
+        self.assertEqual(tui.rung_label(Rung("-Wbig", (self.one,) * 1234)), ("-Wbig", "1,234"))
+        self.assertEqual(tui.rung_label(self.free), ("-Wfree", ""))
         self.assertEqual(tui.ladder_label(self.ladder), "g++, C++")
-        self.assertEqual(tui.file_label(self.a, (self.one, self.nine), self.root), ("    2", "src/a.cpp"))
+        self.assertEqual(tui.file_label(self.a, (self.one, self.nine), self.root), ("a.cpp", "src/ 2"))
+        self.assertEqual(tui.file_label(self.b, (self.one,) * 1234, self.root), ("b.cpp", "1,234"))
         self.assertEqual(tui.hit_label(self.five), ("5:3", "five [bold]"))
 
     def test_a_rung_s_files_are_listed_with_the_most_hits_first_and_then_by_name(self) -> None:
@@ -193,16 +195,14 @@ class TreeTest(AppTestCase):
         async with self.shown() as (app, _pilot):
             costly, free = app.query_one(NavTree).root.children[1].children
             [rung] = costly.children
-            self.assertEqual(_labels([rung]), ["    3 -Wa[x]"])
-            self.assertEqual(_labels(rung.children), ["    2 src/a.cpp", "    1 b.cpp"])
+            self.assertEqual(_labels([rung]), ["-Wa[x] 3"])
+            self.assertEqual(_labels(rung.children), ["a.cpp src/ 2", "b.cpp 1"])
             self.assertEqual(_labels(rung.children[0].children), ["1:1 one", "9:2 nine\\"])
             self.assertEqual(_labels(rung.children[1].children), ["5:3 five [bold]"])
             label: Any = rung.label
-            self.assertEqual((str(label.spans[0].style), label.spans[0].start, label.spans[0].end), ("dim", 0, 5))
+            self.assertEqual((str(label.spans[0].style), label.spans[0].start, label.spans[0].end), ("dim", 7, 8))
             self.assertFalse(any(hit.allow_expand for hit in rung.children[0].children))
-            self.assertEqual(
-                [(str(each.label), each.allow_expand) for each in free.children], [("    0 -Wfree", False)]
-            )
+            self.assertEqual([(str(each.label), each.allow_expand) for each in free.children], [("-Wfree", False)])
 
     async def test_right_and_left_open_enter_close_and_leave_a_branch(self) -> None:
         async with self.shown() as (app, pilot):

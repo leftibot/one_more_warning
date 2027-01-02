@@ -47,8 +47,9 @@ class _Left(Exception):
 
 
 def _labelled(label: Label) -> Text:
-    """A label of the tree: what comes first dim. Nothing of it is markup."""
-    return Text.assemble((label[0], "dim"), " ", label[1])
+    """A label of the tree: what it is, then the rest of it, dim, as emptyproof's tree counts. Nothing of it is
+    markup."""
+    return Text.assemble(label[0], *((" ", (label[1], "dim")) if label[1] else ()))
 
 
 class NavTree(Tree[Any]):
@@ -113,7 +114,7 @@ class Browser(App[None]):
     CSS = """
     Loading { height: 1fr; border: round $accent; padding: 1 2; }
     #main { height: 1fr; }
-    NavTree { width: 44; border-right: solid $panel; }
+    NavTree { width: 44; border-right: solid $panel; overflow-x: hidden; }
     Pane { padding: 1 2; }
     """
     BINDINGS: ClassVar[list[BindingType]] = [
