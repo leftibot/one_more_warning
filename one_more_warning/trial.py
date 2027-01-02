@@ -97,7 +97,7 @@ class Trials:
         """Compile each file with the warnings beside it on."""
         with ThreadPoolExecutor(max_workers=self.jobs) as pool:
             checked = pool.map(lambda task: _checked(self.compiler, *task), work)
-            return list(self.progress.each(f"{self.compiler.command}: compiling", checked, len(work)))
+            return list(self.progress.each(f"{self.compiler.name}: compiling", checked, len(work)))
 
     def _ours(self, hits: Iterable[Hit]) -> frozenset[Hit]:
         return frozenset(hit for hit in hits if self.own.has(hit.file))

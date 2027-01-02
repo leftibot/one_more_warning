@@ -108,6 +108,11 @@ class Compiler:
     _diagnostics: Counter[str] = field(default_factory=Counter)
     _groups: dict[str, frozenset[str]] | None = None
 
+    @property
+    def name(self) -> str:
+        """What it is called, without the folder it is in."""
+        return Path(self.command).name
+
     @classmethod
     def identify(cls, command: str, directory: Path) -> Compiler:
         """The compiler that `command` runs in `directory`; CompilerError when it is not GCC or Clang."""

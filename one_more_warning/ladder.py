@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from one_more_warning.build import Build, Unit
@@ -117,7 +117,7 @@ def grouped(build: Build, progress: Progress = QUIET) -> tuple[Files, ...]:
             language,
             tuple(
                 progress.each(
-                    f"{command}: reading what is on",
+                    f"{commands[command].name}: reading what is on",
                     ((unit, commands[command].warnings(unit)) for unit in units),
                     len(units),
                 )
@@ -137,7 +137,7 @@ def climb(files: Files, state: State, own: Own, jobs: int, progress: Progress = 
     names = sorted(open_ - facts - lacking.keys())
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         turned = pool.map(lambda name: (name, files.compiler.brings(files.units, name)), names)
-        reading = f"{files.compiler.command}: reading what each warning turns on"
+        reading = f"{files.compiler.name}: reading what each warning turns on"
         brought = dict(progress.each(reading, turned, len(names)))
     found, causes, rungs = _rungs(files, brought, Trials(files.compiler, own, jobs, progress))
     unsaid = {rung.warning for rung in rungs if not rung.hits} & files.unsaid
@@ -155,7 +155,8 @@ def climb(files: Files, state: State, own: Own, jobs: int, progress: Progress = 
 def _rungs(files: Files, brought: dict[str, frozenset[str]], trials: Trials) -> tuple[Trial, Causes, list[Rung]]:
     """A rung for each warning in `brought`, which has what it turns on; "no hit" is checked."""
     found = trials.build(files.units, sorted(frozenset[str]().union(*brought.values())))
-    causes = Causes(trials)
+    finding = trials.progress.tally(f"{files.compiler.name}: finding the warning of each hit")
+    causes = Causes(replace(trials, progress=finding))
     causes.explain(found, files.off, list(brought))
     while True:
         rungs = [_rung(name, brings & files.off, found, causes) for name, brings in brought.items()]
